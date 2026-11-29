@@ -28,6 +28,12 @@ class ShownNotMade:
     def has_change_permission(self, request, obj=None):
         return False
 
+    def deleted_from_elsewhere(self, request):
+        match = getattr(request, "resolver_match", None)
+        name = getattr(match, "url_name", "") or ""
+        own = f"{self.opts.app_label}_{self.opts.model_name}_"
+        return not name.startswith(own)
+
 
 @admin.register(BannedEmail)
 class BannedEmailAdmin(UnfoldModelAdmin):
@@ -345,7 +351,7 @@ class ContactAdmin(ShownNotMade, UnfoldModelAdmin):
     list_display = ("owner", "peer", "status", "trust_level")
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        return self.deleted_from_elsewhere(request)
 
 
 @admin.register(Envelope)
@@ -389,7 +395,7 @@ class SyncSnapshotAdmin(ShownNotMade, UnfoldModelAdmin):
     readonly_fields = ("owner", "version", "size", "updated_at")
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        return self.deleted_from_elsewhere(request)
 
     def get_queryset(self, request):
         return super().get_queryset(request).defer("ciphertext")

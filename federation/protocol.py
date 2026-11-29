@@ -1,17 +1,7 @@
 
-import os
 
-PROTO = 3
-
-
-def _min_proto():
-    try:
-        return max(1, min(PROTO, int(os.environ.get("HOPLITA_MIN_PROTO") or 1)))
-    except ValueError:
-        return 1
-
-
-MIN_PROTO = _min_proto()
+PROTO = 4
+MIN_PROTO = PROTO
 CAPS = ("live", "sync_parts", "spawn_kit")
 
 LIVE_MAX_BYTES = 6000
