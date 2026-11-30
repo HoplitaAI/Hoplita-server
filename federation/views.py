@@ -736,3 +736,35 @@ def notices(request):
 def quota(request):
     payload, status = services.svc_quota(request.user.identity, {})
     return Response(payload, status=status)
+
+
+
+def _ar_view(fn, method):
+    @api_view([method])
+    @permission_classes([IsAuthenticated])
+    def view(request):
+        params = (dict(request.query_params.items()) if method == "GET"
+                  else request.data)
+        payload, status = fn(request.user.identity, params)
+        return Response(payload, status=status)
+    view.__name__ = fn.__name__.replace("svc_", "")
+    view.__doc__ = fn.__doc__
+    return view
+
+
+from . import research as _research
+
+ar_publish = _ar_view(_research.svc_ar_publish, "POST")
+ar_cards = _ar_view(_research.svc_ar_cards, "GET")
+ar_card = _ar_view(_research.svc_ar_card, "GET")
+ar_finish = _ar_view(_research.svc_ar_finish, "POST")
+ar_join = _ar_view(_research.svc_ar_join, "POST")
+ar_leave = _ar_view(_research.svc_ar_leave, "POST")
+ar_decide = _ar_view(_research.svc_ar_decide, "POST")
+ar_claim = _ar_view(_research.svc_ar_claim, "POST")
+ar_queue = _ar_view(_research.svc_ar_queue, "GET")
+ar_decline = _ar_view(_research.svc_ar_decline, "POST")
+ar_claim_get = _ar_view(_research.svc_ar_claim_get, "GET")
+ar_check = _ar_view(_research.svc_ar_check, "POST")
+ar_standard = _ar_view(_research.svc_ar_standard, "GET")
+ar_feed = _ar_view(_research.svc_ar_feed, "GET")

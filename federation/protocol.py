@@ -2,7 +2,7 @@
 
 PROTO = 4
 MIN_PROTO = PROTO
-CAPS = ("live", "sync_parts", "spawn_kit")
+CAPS = ("live", "sync_parts", "spawn_kit", "autoresearch")
 
 LIVE_MAX_BYTES = 6000
 

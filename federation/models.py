@@ -435,3 +435,136 @@ class LoginChallenge(models.Model):
     def __str__(self):
         return (f"LoginChallenge({self.identity.handle}) "
                 f"{'used' if self.used else 'active'}")
+
+
+
+class ResearchCard(models.Model):
+    VIS_PUBLIC = "public"
+    VIS_CONTACTS = "contacts"
+    owner = models.ForeignKey(Identity, on_delete=models.CASCADE,
+                              related_name="research_cards")
+    card_id = models.CharField(max_length=80, db_index=True)
+    version = models.IntegerField()
+    card = models.JSONField(default=dict)
+    attestation = models.TextField()
+    visibility = models.CharField(max_length=10, default=VIS_PUBLIC)
+    listed = models.BooleanField(default=True, db_index=True)
+    finished = models.BooleanField(default=False)
+    finish_note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("card_id", "version")]
+        ordering = ["-created_at"]
+        verbose_name = "research card"
+        verbose_name_plural = "Research cards"
+
+    @property
+    def key(self):
+        return f"{self.card_id}@{self.version}"
+
+    def current_seq(self):
+        top = self.standards.order_by("-seq").first()
+        return top.seq if top else 0
+
+    def __str__(self):
+        return f"{self.key} ({self.owner.handle})"
+
+
+class ResearchMember(models.Model):
+    JOINED = "joined"
+    PENDING = "pending"
+    DENIED = "denied"
+    card = models.ForeignKey(ResearchCard, on_delete=models.CASCADE,
+                             related_name="members")
+    member = models.ForeignKey(Identity, on_delete=models.CASCADE,
+                               related_name="research_memberships")
+    status = models.CharField(max_length=10, default=PENDING)
+    last_active = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("card", "member")]
+
+
+class ResearchClaim(models.Model):
+    OPEN = "open"
+    VERIFIED = "verified"
+    REFUSED = "refused"
+    SUPERSEDED = "superseded"
+    card = models.ForeignKey(ResearchCard, on_delete=models.CASCADE,
+                             related_name="claims")
+    author = models.ForeignKey(Identity, on_delete=models.CASCADE,
+                               related_name="research_claims")
+    base_seq = models.IntegerField()
+    patch = models.TextField()
+    patch_sha256 = models.CharField(max_length=64)
+    attestation = models.TextField()
+    gain_pct = models.FloatField()
+    explanation = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=12, default=OPEN, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class ResearchCheck(models.Model):
+    claim = models.ForeignKey(ResearchClaim, on_delete=models.CASCADE,
+                              related_name="checks")
+    verifier = models.ForeignKey(Identity, on_delete=models.CASCADE,
+                                 related_name="research_checks")
+    improved = models.BooleanField()
+    gain_pct = models.FloatField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+    attestation = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("claim", "verifier")]
+        ordering = ["created_at"]
+
+
+class ResearchAssignment(models.Model):
+    PENDING = "pending"
+    DONE = "done"
+    LAPSED = "lapsed"
+    DECLINED = "declined"
+    claim = models.ForeignKey(ResearchClaim, on_delete=models.CASCADE,
+                              related_name="assignments")
+    verifier = models.ForeignKey(Identity, on_delete=models.CASCADE,
+                                 related_name="research_assignments")
+    state = models.CharField(max_length=10, default=PENDING, db_index=True)
+    note = models.TextField(blank=True, default="")
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("claim", "verifier")]
+        ordering = ["assigned_at"]
+
+
+class ResearchStandard(models.Model):
+    card = models.ForeignKey(ResearchCard, on_delete=models.CASCADE,
+                             related_name="standards")
+    seq = models.IntegerField()
+    claim = models.OneToOneField(ResearchClaim, on_delete=models.CASCADE,
+                                 related_name="standard")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("card", "seq")]
+        ordering = ["seq"]
+
+
+class ResearchEvent(models.Model):
+    card = models.ForeignKey(ResearchCard, on_delete=models.CASCADE,
+                             related_name="events")
+    kind = models.CharField(max_length=20)
+    data = models.JSONField(default=dict)
+    recipient = models.ForeignKey(Identity, null=True, blank=True,
+                                  on_delete=models.CASCADE,
+                                  related_name="research_events")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]

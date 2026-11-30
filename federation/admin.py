@@ -16,7 +16,8 @@ from django.utils import timezone
 
 from .models import (Identity, EmailPin, Contact, Envelope, SpawnToken,
                      SyncSnapshot, ServerNotice, QuotaTier, PublicFolder,
-                     BannedEmail, RegistrationPolicy, InviteCode)
+                     BannedEmail, RegistrationPolicy, InviteCode,
+                     ResearchCard)
 from .dashboard import BUCKET_LABEL, ago, bucket, human_bytes
 
 
@@ -124,6 +125,49 @@ class PublicFolderAdmin(ShownNotMade, UnfoldModelAdmin):
     def subs(self, obj):
         return obj.subscriber_count()
     subs.short_description = "subscribers"
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ResearchCard)
+class ResearchCardAdmin(ShownNotMade, UnfoldModelAdmin):
+    list_display = ("key_", "owner", "visibility", "listed", "finished",
+                    "members_", "standards_", "created_at")
+    list_filter = ("listed", "finished", "visibility")
+    search_fields = ("card_id", "owner__handle")
+    readonly_fields = ("owner", "card_id", "version", "visibility", "listed",
+                       "finished", "finish_note", "card_pretty", "created_at")
+    exclude = ("card", "attestation")
+    actions = ("unlist", "relist")
+
+    def key_(self, obj):
+        return obj.key
+    key_.short_description = "card"
+
+    def members_(self, obj):
+        return obj.members.filter(status="joined").count()
+    members_.short_description = "members"
+
+    def standards_(self, obj):
+        return obj.current_seq()
+    standards_.short_description = "standards"
+
+    def card_pretty(self, obj):
+        import json as _json
+        return format_html("<pre style='white-space:pre-wrap'>{}</pre>",
+                           _json.dumps(obj.card, indent=2, ensure_ascii=False))
+    card_pretty.short_description = "card"
+
+    @admin.action(description="Take off the listing")
+    def unlist(self, request, queryset):
+        n = queryset.update(listed=False)
+        self.message_user(request, f"{n} card(s) taken off the listing.")
+
+    @admin.action(description="Put back on the listing")
+    def relist(self, request, queryset):
+        n = queryset.update(listed=True)
+        self.message_user(request, f"{n} card(s) listed again.")
 
     def has_delete_permission(self, request, obj=None):
         return False
